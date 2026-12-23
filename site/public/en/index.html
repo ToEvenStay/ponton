@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ponton: Spotify beside your Mac’s Dock</title>
+<meta name="description" content="A small, free, open source Mac app. It fills the empty space beside the Dock with Spotify’s cover art, track title, controls and volume.">
+<link rel="canonical" href="https://ponton.toevenstay.com/en/">
+<link rel="alternate" hreflang="fr" href="https://ponton.toevenstay.com/">
+<link rel="alternate" hreflang="en" href="https://ponton.toevenstay.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://ponton.toevenstay.com/en/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ponton: Spotify beside your Mac’s Dock">
+<meta property="og:description" content="Cover art, controls and volume, in the empty space left or right of the Dock. Free and open source.">
+<meta property="og:url" content="https://ponton.toevenstay.com/en/">
+<meta property="og:image" content="https://ponton.toevenstay.com/og-en.png?v=b9426e55">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2a9da3">
+<link rel="icon" href="/icon.png" type="image/png">
+<link rel="preload" href="/fonts/albert-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=0cbe4c5e">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg hidden>
+<symbol id="down" viewBox="0 0 20 20"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M10 3v10m-4.5-4L10 13.5 14.5 9M3.5 17h13"/></symbol>
+<symbol id="previous" viewBox="0 0 24 24"><path d="M12 6v12L3 12zM21 6v12l-9-6z"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M12 6v12l9-6zM3 6v12l9-6z"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 3.5v17L20.5 12z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.3 5.8a9 9 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="cover-a" viewBox="0 0 60 60"><path fill="#f26a40" d="M0 0h60v60H0z"/><circle cx="30" cy="30" r="13" fill="#ffd9a0"/><path fill="#07404b" d="M0 34h60v26H0z"/><path stroke="#ffd9a0" stroke-width="2.4" stroke-linecap="round" d="M20 40h20M24 46h12M27 52h6"/></symbol>
+<symbol id="cover-b" viewBox="0 0 60 60"><path fill="#f7e3bd" d="M0 0h60v60H0z"/><path fill="none" stroke="#17757c" stroke-width="6" d="M-4 18c11-9 19 9 34 0s23 9 34 0M-4 33c11-9 19 9 34 0s23 9 34 0M-4 48c11-9 19 9 34 0s23 9 34 0"/></symbol>
+<symbol id="cover-c" viewBox="0 0 60 60"><path fill="#1d2c4f" d="M0 0h60v60H0z"/><path fill="#ffc94d" d="M26 22h8l4 30H22z"/><path fill="#f26a40" d="M25 14h10v8H25z"/><path fill="#ffc94d" opacity=".45" d="M35 15 60 6v20L35 21z"/></symbol>
+<symbol id="folder" viewBox="0 0 48 48"><path fill="#fff" d="M9 15a3 3 0 0 1 3-3h8l4 4h12a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3z"/></symbol>
+<symbol id="web" viewBox="0 0 48 48"><circle cx="24" cy="24" r="14" fill="none" stroke="#fff" stroke-width="2.8"/><path d="M10 24h28M24 10c9 9 9 19 0 28-9-9-9-19 0-28Z" fill="none" stroke="#fff" stroke-width="2.8"/></symbol>
+<symbol id="mail" viewBox="0 0 48 48"><path fill="#fff" d="M9 14h30v21H9z"/><path d="m9 15 15 12 15-12" fill="none" stroke="#c7472a" stroke-width="2.8"/></symbol>
+<symbol id="notes" viewBox="0 0 48 48"><path fill="#fff" d="M12 9h24v30H12z"/><path d="M17 18h14M17 25h14M17 32h8" stroke="#a5791a" stroke-width="2.6" stroke-linecap="round"/></symbol>
+</svg>
+
+<div class="sea">
+<header class="wrap nav">
+<a class="brand" href="/en/"><img src="/icon.png" alt="" width="38" height="38">Ponton</a>
+<a class="wide" href="#install">Install</a>
+<a class="wide" href="https://github.com/ToEvenStay/ponton">Source code</a>
+<a href="/" hreflang="fr" lang="fr">Français</a>
+</header>
+<main id="main">
+<div class="wrap hero">
+<h1>Your music, moored beside the Dock.</h1>
+<div>
+<p class="lead">The Dock leaves room on its left and right. Ponton puts Spotify there: cover art, controls and volume, always within reach.</p>
+<p class="actions"><a class="button" href="#install"><svg aria-hidden="true"><use href="#down"/></svg>Install Ponton</a><span>Free and open source, for Mac.</span></p>
+</div>
+</div>
+
+<section class="demo" aria-label="Ponton demo">
+<form class="menu">
+<fieldset><legend>Spotify</legend>
+<label><input type="radio" name="side" value="left" checked>Left of the Dock</label>
+<label><input type="radio" name="side" value="right">Right of the Dock</label>
+</fieldset>
+<fieldset><legend class="hush">Position</legend>
+<label><input type="radio" name="anchor" value="dock" checked>Next to the Dock</label>
+<label><input type="radio" name="anchor" value="middle">In the middle of the free space</label>
+<label><input type="radio" name="anchor" value="edge">At the edge of the screen</label>
+</fieldset>
+</form>
+<div class="shore">
+<div class="ponton">
+<svg class="cover" aria-hidden="true"><use href="#cover-a"/></svg>
+<div class="track"><b>High Tide</b><span>The Moorings</span><input class="progress" type="range" min="0" max="214" value="68" aria-label="Progress"></div>
+<div class="keys">
+<button type="button" data-step="-1" aria-label="Previous track"><svg aria-hidden="true"><use href="#previous"/></svg></button>
+<button type="button" class="toggle" data-play="Play" data-pause="Pause" aria-label="Play"><svg aria-hidden="true"><use href="#play"/></svg></button>
+<button type="button" data-step="1" aria-label="Next track"><svg aria-hidden="true"><use href="#next"/></svg></button>
+</div>
+<div class="sound"><svg aria-hidden="true"><use href="#speaker"/></svg><input class="volume" type="range" min="0" max="100" value="60" aria-label="Volume"></div>
+</div>
+<div class="dock" aria-hidden="true"><i class="folder"><svg><use href="#folder"/></svg></i><i class="web"><svg><use href="#web"/></svg></i><i class="mail"><svg><use href="#mail"/></svg></i><i class="notes"><svg><use href="#notes"/></svg></i></div>
+</div>
+</section>
+<p class="wrap caption">A demo, without sound. Move Ponton from the menu, then try the controls.</p>
+</main>
+</div>
+
+<section class="wrap verbs">
+<h2>A remote that stays docked.</h2>
+<dl>
+<div><dt>Listen</dt><dd>Previous, pause, next. Click the bar to move through the track, or the cover to open Spotify.</dd></div>
+<div><dt>Turn it up</dt><dd>Scroll with the wheel or two fingers, anywhere on the panel. It changes Spotify’s volume, not your Mac’s.</dd></div>
+<div><dt>Pick its place</dt><dd>Left or right, next to the Dock, in the middle of the free space or at the edge of the screen. Right-click the panel for the menu.</dd></div>
+<div><dt>Shrink to fit</dt><dd>Is your Dock growing? Ponton moves over and tightens up: volume goes first, then the title, until only the cover remains.</dd></div>
+</dl>
+</section>
+
+<section class="places">
+<div class="wrap">
+<h2>It follows the Dock, wherever it is.</h2>
+<ul>
+<li><div class="mac below"><i></i><b></b></div><h3>Dock at the bottom</h3><p>The ideal spot: Ponton matches the Dock’s height and shows everything.</p></li>
+<li><div class="mac aside"><i></i><b></b></div><h3>Dock on a side</h3><p>Ponton goes above or below it, upright: the cover and the three buttons.</p></li>
+<li><div class="mac away"><i></i><b></b></div><h3>Hidden Dock</h3><p>If your Dock hides itself, Ponton comes and goes with it.</p></li>
+</ul>
+</div>
+</section>
+
+<section class="install" id="install">
+<div class="wrap">
+<h2>Install Ponton</h2>
+<p class="need">For Apple Silicon Macs (M1 or later) running macOS 14.4 or later, with the Spotify app.</p>
+<div class="ways">
+<div>
+<h3>With the download</h3>
+<p><a class="button" href="https://github.com/ToEvenStay/ponton/releases/latest/download/Ponton.dmg"><svg aria-hidden="true"><use href="#down"/></svg>Download Ponton</a></p>
+<ol>
+<li>Open <code>Ponton.dmg</code> and drag Ponton to Applications.</li>
+<li>Open Ponton. macOS shows a warning, because the app has no paid Apple certificate: close it.</li>
+<li>In System Settings, Privacy & Security, click “Open Anyway”.</li>
+</ol>
+</div>
+<div>
+<h3>With Terminal</h3>
+<p>One line, no warning:</p>
+<div class="command"><pre id="command">curl -fsSL https://ponton.toevenstay.com/install.sh | sh</pre><button type="button" class="copy" data-done="Copied">Copy</button></div>
+<p>You can <a href="/install.sh">read the script</a> first: it downloads the app, checks its fingerprint and puts it in Applications.</p>
+</div>
+</div>
+<h3>Then a single permission</h3>
+<p class="need">Click “Connect Spotify” in the panel and accept: macOS asks whether Ponton may control Spotify. Ponton never asks to see your screen or your keyboard.</p>
+</div>
+</section>
+
+<section class="wrap more">
+<h2>Good to know</h2>
+<dl>
+<div><dt>No account</dt><dd>No Spotify password to enter, no analytics. Ponton talks to the Spotify app on your Mac and only connects to its image servers, for the cover art.</dd></div>
+<div><dt>Light</dt><dd>Written in Rust, with no embedded browser. Less than 1&nbsp;MB to download.</dd></div>
+<div><dt>What may break</dt><dd>To find the Dock, Ponton uses private macOS functions, as there is no public equivalent. A major system update may change them.</dd></div>
+<div><dt>Updates</dt><dd>Ponton does not update itself: its menu opens this page. After an update, macOS may ask for the permission again.</dd></div>
+</dl>
+</section>
+
+<footer><div class="wrap"><span>Code under the MIT license. Ponton is not affiliated with Spotify, a trademark of Spotify AB.</span><a href="https://github.com/ToEvenStay/ponton">GitHub</a><a href="https://lucarne.toevenstay.com/en/">Lucarne</a><a href="https://toevenstay.com">By ToEvenStay</a></div></footer>
+<script src="/demo.js?v=0f353add" type="module"></script>
+</body>
+</html>

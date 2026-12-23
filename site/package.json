@@ -1,0 +1,13 @@
+{
+	"name": "ponton-site",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "python3 construire.py",
+		"dev": "python3 -m http.server 4822 --directory public",
+		"deploy": "python3 construire.py && cf deploy ./public"
+	},
+	"devDependencies": {
+		"cf": "^1.2.0"
+	}
+}

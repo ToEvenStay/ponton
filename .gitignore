@@ -1,0 +1,7 @@
+/target
+/dist
+node_modules
+.cloudflare
+.wrangler
+.DS_Store
+.claude/
