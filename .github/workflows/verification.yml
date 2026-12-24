@@ -1,8 +1,9 @@
 name: Vérification
 
+# À la main seulement : les tests passent sur le Mac avant chaque publication, et GitHub
+# manque parfois de Mac disponible. Pour les relancer à chaque envoi, ajouter « push: ».
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
