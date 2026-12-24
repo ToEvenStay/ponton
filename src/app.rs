@@ -6,7 +6,8 @@ use crate::lang::t;
 use crate::layout::{self, Anchor, Side, grown};
 use crate::library::{self, Fault, Playlist};
 use crate::panel::Panel;
-use crate::picker::{self, Mark};
+use crate::picker::{self, Click, Mark, Row};
+use crate::shelf::Node;
 use crate::spotify::{self, Command, Spotify, Status, Track};
 use crate::{board, login, settings};
 use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained};
@@ -83,12 +84,16 @@ pub struct State {
     /// Likes posés par Ponton, les seuls qu'il retire.
     likes: RefCell<HashSet<String>>,
     playlists: RefCell<Option<Vec<Playlist>>>,
+    /// Leur ordre et leurs dossiers.
+    shelf: RefCell<Vec<Node>>,
+    /// Images des playlists, par adresse. `None` : demandée, pas encore arrivée.
+    pictures: RefCell<HashMap<String, Option<Retained<NSImage>>>>,
     /// Morceau pour lequel la liste est ouverte : adresse et titre.
     picked: RefCell<(String, String)>,
     /// Par playlist et par morceau.
     marks: RefCell<HashMap<(String, String), Mark>>,
     picker: OnceCell<Retained<NSMenu>>,
-    rows: RefCell<Vec<Retained<NSButton>>>,
+    rows: RefCell<Vec<Row>>,
 }
 
 define_class!(
@@ -590,7 +595,10 @@ impl Delegate {
         state.picked.replace(track);
         self.list();
         self.load_playlists();
-        let above = CGPoint::new(area.origin.x, area.origin.y - menu.size().height - 8.0);
+        // Un menu qui descend à la hauteur du Dock y serait coupé : il s'arrête au-dessus.
+        let bottom =
+            if state.dock.get().is_some_and(|d| d.edge != Edge::Bottom) { area.origin.y } else { 0.0 };
+        let above = CGPoint::new(area.origin.x, bottom - menu.size().height - 8.0);
         menu.popUpMenuPositioningItem_atLocation_inView(None, above, Some(board));
         state.rows.borrow_mut().clear();
         state.picked.replace(Default::default());
@@ -602,8 +610,8 @@ impl Delegate {
             let answer = library::playlists(&uri);
             on_main(move |app| {
                 let state = app.ivars();
-                let lists = match answer {
-                    Ok(lists) => lists,
+                let (lists, shelf) = match answer {
+                    Ok(all) => all,
                     Err(Fault::Expired) => return app.expire(),
                     // L'ouverture suivante de la liste réessaiera.
                     Err(fault) if !uri.is_empty() => return app.fail(fault),
@@ -622,8 +630,11 @@ impl Delegate {
                 let same = |old: &Vec<Playlist>| {
                     old.len() == lists.len()
                         && old.iter().zip(&lists).all(|(a, b)| a.id == b.id && a.name == b.name)
+                        && *state.shelf.borrow() == shelf
                 };
                 let kept = state.playlists.borrow().as_ref().is_some_and(same);
+                state.shelf.replace(shelf);
+                app.load_pictures(&lists);
                 state.playlists.replace(Some(lists));
                 if state.picked.borrow().0.is_empty() {
                     return;
@@ -631,6 +642,33 @@ impl Delegate {
                 if kept { app.mark() } else { app.list() }
             });
         });
+    }
+
+    /// Télécharge les images qui manquent, une à une.
+    fn load_pictures(&self, lists: &[Playlist]) {
+        for list in lists.iter().filter(|l| !l.image.is_empty()) {
+            let mut pictures = self.ivars().pictures.borrow_mut();
+            if pictures.contains_key(&list.image) {
+                continue;
+            }
+            pictures.insert(list.image.clone(), None);
+            let address = list.image.clone();
+            thumbnails().exec_async(move || {
+                let data = spotify::cover(&address);
+                on_main(move |app| {
+                    let picture = data.and_then(|data| board::thumbnail(&data, picker::PICTURE));
+                    let mut pictures = app.ivars().pictures.borrow_mut();
+                    if picture.is_some() {
+                        pictures.insert(address, picture);
+                    } else {
+                        // Réessayée à la prochaine ouverture de la liste.
+                        pictures.remove(&address);
+                    }
+                    drop(pictures);
+                    app.mark();
+                });
+            });
+        }
     }
 
     /// Refait les lignes de la liste.
@@ -642,8 +680,8 @@ impl Delegate {
             menu,
             &title,
             state.playlists.borrow().as_deref(),
-            self,
-            sel!(togglePlaylist:),
+            &state.shelf.borrow(),
+            Click { target: self, action: sel!(togglePlaylist:) },
             self.mtm(),
         );
         state.rows.replace(rows);
@@ -655,7 +693,12 @@ impl Delegate {
         let state = self.ivars();
         let (playlists, marks, picked) =
             (state.playlists.borrow(), state.marks.borrow(), state.picked.borrow());
-        for (row, playlist) in state.rows.borrow().iter().zip(playlists.iter().flatten()) {
+        let pictures = state.pictures.borrow();
+        for row in &*state.rows.borrow() {
+            let Some(playlist) = playlists.as_ref().and_then(|all| all.get(row.index)) else { continue };
+            if let Some(Some(picture)) = pictures.get(&playlist.image) {
+                row.show(picture);
+            }
             let mark = marks.get(&(playlist.id.clone(), picked.0.clone()));
             picker::mark(row, playlist, mark.copied().unwrap_or(Mark::Out));
         }
@@ -986,6 +1029,12 @@ fn reads() -> &'static DispatchQueue {
 fn commands() -> &'static DispatchQueue {
     static QUEUE: OnceLock<DispatchRetained<DispatchQueue>> = OnceLock::new();
     queue(&QUEUE, "com.toevenstay.ponton.commands")
+}
+
+/// Images des playlists : elles ne doivent pas retarder la pochette.
+fn thumbnails() -> &'static DispatchQueue {
+    static QUEUE: OnceLock<DispatchRetained<DispatchQueue>> = OnceLock::new();
+    queue(&QUEUE, "com.toevenstay.ponton.thumbnails")
 }
 
 /// Likes et playlists, l'un après l'autre.

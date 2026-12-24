@@ -5,6 +5,7 @@
 //!
 //! Tout ici prend le temps du réseau : jamais sur le thread principal.
 
+use crate::shelf::{self, Node};
 use block2::RcBlock;
 use objc2_foundation::{
     NSData, NSError, NSHTTPURLResponse, NSMutableURLRequest, NSString, NSURL, NSURLRequestCachePolicy,
@@ -55,6 +56,8 @@ pub enum Fault {
 pub struct Playlist {
     pub id: String,
     pub name: String,
+    /// Adresse de son image. Vide : elle n'en a pas.
+    pub image: String,
     /// Le morceau demandé y est-il ? `None` : pas encore vérifié.
     pub has: Option<bool>,
 }
@@ -243,8 +246,8 @@ pub fn like(uri: &str, on: bool) -> Result<(), Fault> {
 
 // --- Playlists ---
 
-/// Playlists que ce compte peut modifier, dans l'ordre de Spotify.
-pub fn playlists(uri: &str) -> Result<Vec<Playlist>, Fault> {
+/// Playlists que ce compte peut modifier, et leur rangement : l'ordre et les dossiers de l'app.
+pub fn playlists(uri: &str) -> Result<(Vec<Playlist>, Vec<Node>), Fault> {
     let mut me = session().as_ref().ok_or(Fault::Expired)?.me.clone();
     if me.is_empty() {
         me = text(&call("GET", "/me", None)?, "id");
@@ -274,15 +277,50 @@ pub fn playlists(uri: &str) -> Result<Vec<Playlist>, Fault> {
             lists.push(playlist);
         }
     }
-    Ok(lists)
+    let shelf = arrange(shelf::read(&me).unwrap_or_default(), &lists);
+    Ok((lists, shelf))
+}
+
+/// Ne garde du rangement que les playlists proposées, et met à la fin celles qu'il ignore.
+fn arrange(shelf: Vec<Node>, lists: &[Playlist]) -> Vec<Node> {
+    fn keep(nodes: Vec<Node>, left: &mut Vec<&str>) -> Vec<Node> {
+        let keep = |node| match node {
+            Node::List(id) => {
+                let place = left.iter().position(|l| *l == id)?;
+                left.remove(place);
+                Some(Node::List(id))
+            }
+            Node::Folder(name, inside) => {
+                let inside = keep(inside, left);
+                (!inside.is_empty()).then_some(Node::Folder(name, inside))
+            }
+        };
+        nodes.into_iter().filter_map(keep).collect()
+    }
+    let mut left = lists.iter().map(|l| l.id.as_str()).collect();
+    let mut all = keep(shelf, &mut left);
+    all.extend(left.into_iter().map(|id| Node::List(id.to_owned())));
+    all
+}
+
+/// La plus petite image encore nette, ou la seule.
+fn picture(item: &Value) -> String {
+    let images = item["images"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let sharp = images.iter().filter(|i| i["width"].as_u64().is_some_and(|w| w >= 60));
+    let best = sharp.min_by_key(|i| i["width"].as_u64()).or(images.first());
+    best.map(|i| text(i, "url")).unwrap_or_default()
 }
 
 /// La playlist et sa version, si ce compte peut y ajouter des morceaux.
 fn editable(item: &Value, me: &str) -> Option<(Playlist, String)> {
     let id = text(item, "id");
     let allowed = item["owner"]["id"] == me || item["collaborative"] == true;
-    (allowed && plain(&id))
-        .then(|| (Playlist { id, name: text(item, "name"), has: None }, text(item, "snapshot_id")))
+    (allowed && plain(&id)).then(|| {
+        (
+            Playlist { id, name: text(item, "name"), image: picture(item), has: None },
+            text(item, "snapshot_id"),
+        )
+    })
 }
 
 /// Ajoute le morceau, sauf s'il y est déjà : répond alors `false`.
@@ -490,7 +528,7 @@ fn encode(text: &str) -> String {
         .collect()
 }
 
-fn decode(text: &str) -> String {
+pub fn decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::new();
     let mut i = 0;
@@ -576,6 +614,35 @@ mod tests {
         assert!(editable(&list("autre", true), "moi").is_some());
         assert!(editable(&list("autre", false), "moi").is_none());
         assert!(editable(&Value::Null, "moi").is_none());
+    }
+
+    #[test]
+    fn range_comme_dans_spotify() {
+        let node = |id: &str| Node::List(id.into());
+        let lists = ["a", "b", "c"].map(|id| Playlist {
+            id: id.into(),
+            name: String::new(),
+            image: String::new(),
+            has: None,
+        });
+        let shelf = vec![
+            Node::Folder("Vide".into(), vec![node("editoriale")]),
+            Node::Folder("D".into(), vec![node("c"), node("editoriale")]),
+            node("a"),
+        ];
+        let expected = [Node::Folder("D".into(), vec![node("c")]), node("a"), node("b")];
+        assert_eq!(arrange(shelf, &lists), expected);
+        assert_eq!(arrange(vec![], &lists), ["a", "b", "c"].map(node));
+    }
+
+    #[test]
+    fn choisit_l_image_la_plus_legere() {
+        let image = |url: &str, width: Value| json!({ "url": url, "width": width });
+        let item =
+            json!({ "images": [image("640", json!(640)), image("300", json!(300)), image("60", json!(60))] });
+        assert_eq!(picture(&item), "60");
+        assert_eq!(picture(&json!({ "images": [image("seule", Value::Null)] })), "seule");
+        assert_eq!(picture(&json!({ "images": null })), "");
     }
 
     #[test]

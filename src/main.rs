@@ -13,6 +13,7 @@ mod picker;
 #[cfg(debug_assertions)]
 mod sample;
 mod settings;
+mod shelf;
 mod spotify;
 
 use lang::t;

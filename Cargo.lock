@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "ponton"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "block2",
  "dispatch2",

@@ -558,6 +558,19 @@ fn draw_text(text: &str, area: &CGRect, size: f64, weight: f64, color: &NSColor)
     }
 }
 
+/// Vignette carrée aux coins arrondis. Une image de playlist peut être grande : on ne garde pas
+/// l'original en mémoire.
+pub fn thumbnail(data: &[u8], side: f64) -> Option<Retained<NSImage>> {
+    let image = decode(data)?;
+    let small = NSImage::initWithSize(NSImage::alloc(), CGSize::new(side, side));
+    #[allow(deprecated)]
+    small.lockFocus();
+    draw_cover(&image, &rect(0.0, 0.0, side, side), 0.4);
+    #[allow(deprecated)]
+    small.unlockFocus();
+    Some(small)
+}
+
 /// Image à partir d'un fichier téléchargé.
 pub fn decode(data: &[u8]) -> Option<Retained<NSImage>> {
     let image = NSImage::initWithData(NSImage::alloc(), &objc2_foundation::NSData::with_bytes(data))?;

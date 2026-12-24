@@ -31,8 +31,8 @@ macOS may ask again: without a paid certificate, it treats each version as a new
 - **Volume**: use the slider, click the speaker to mute, or scroll anywhere on the panel.
   It changes Spotify's volume, not your Mac's.
 - **Like and file** (optional): the + adds the track to your Liked Songs and turns into a
-  check mark when it is already there. The button next to it lists your playlists: tick
-  one or several. See [Likes and playlists](#likes-and-playlists).
+  check mark when it is already there. The button next to it lists your playlists, with
+  their pictures and your folders: tick one or several. See [Likes and playlists](#likes-and-playlists).
 - **Place**: left or right of the Dock; next to it, in the middle of the free space or at
   the edge of the screen. The menu is in the menu bar, or a right-click on the panel.
 - **Fit**: when the Dock grows, the panel moves and drops what no longer fits: volume,
@@ -62,6 +62,10 @@ takes two minutes and a Premium account:
 Ponton only removes what it has just added: click again to undo. It never touches a like
 or a playlist entry that was there before. It also checks the playlist first, so a track
 is not added twice.
+
+The Web API knows nothing about folders. Ponton reads them, and your custom order, in the
+files the Spotify app keeps on your Mac, without changing anything. This format is not
+documented: if Spotify changes it, the list stays complete but without folders.
 
 The access Spotify grants is kept in `~/Library/Application Support/Ponton/spotify.json`,
 unencrypted and readable by your Mac account only. It covers likes and playlists, and lasts
@@ -97,6 +101,7 @@ or Spotify. `ponton --dock` prints the Dock as Ponton sees it.
 | `src/panel.rs` | The glass window |
 | `src/spotify.rs` | Talks to Spotify through Apple events |
 | `src/library.rs` | Likes and playlists, through the Spotify Web API |
+| `src/shelf.rs` | Playlist order and folders, from the Spotify app's files |
 | `src/picker.rs` | The playlist list and the window that asks for the ID |
 | `src/sample.rs` | Drawing sheet, debug builds only |
 | `paquet/` | Icon and packaging |

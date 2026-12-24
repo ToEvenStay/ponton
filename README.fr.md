@@ -32,8 +32,8 @@ pour une nouvelle app.
 - **Volume** : avec la barre, en cliquant sur le haut-parleur pour couper le son, ou à la
   molette n'importe où sur le panneau. C'est le volume de Spotify, pas celui du Mac.
 - **Liker et ranger** (facultatif) : le + ajoute le morceau à vos titres likés, et devient
-  une coche s'il y est déjà. Le bouton d'à côté montre vos playlists : cochez-en une ou
-  plusieurs. Voir [Likes et playlists](#likes-et-playlists).
+  une coche s'il y est déjà. Le bouton d'à côté montre vos playlists, avec leurs images et
+  vos dossiers : cochez-en une ou plusieurs. Voir [Likes et playlists](#likes-et-playlists).
 - **Place** : à gauche ou à droite du Dock ; contre lui, au milieu de l'espace libre ou au
   bord de l'écran. Le menu est dans la barre des menus, ou au clic droit sur le panneau.
 - **S'adapter** : quand le Dock s'allonge, le panneau se décale et retire ce qui ne tient
@@ -67,6 +67,10 @@ propre identifiant. Il faut deux minutes et un compte Premium :
 Ponton ne retire que ce qu'il vient d'ajouter : cliquez à nouveau pour annuler. Il ne touche
 jamais à un like ou à un morceau de playlist qui était là avant. Il vérifie aussi la playlist
 avant d'y ajouter un morceau, pour ne pas l'y mettre deux fois.
+
+L'API Web ignore les dossiers. Ponton les lit, avec votre ordre personnalisé, dans les
+fichiers que l'app Spotify garde sur votre Mac, sans rien y changer. Ce format n'est pas
+documenté : si Spotify le modifie, la liste reste complète, mais sans dossiers.
 
 L'accord de Spotify est gardé dans `~/Library/Application Support/Ponton/spotify.json`, non
 chiffré et lisible par votre seul compte du Mac. Il porte sur les likes et les playlists, et
