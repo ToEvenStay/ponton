@@ -1,6 +1,7 @@
 //! Ponton : des panneaux dans l'espace libre à côté du Dock. Premier amarré : Spotify.
 
 mod app;
+mod backdrop;
 mod board;
 mod dock;
 mod lang;

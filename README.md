@@ -71,6 +71,7 @@ or Spotify. `ponton --dock` prints the Dock as Ponton sees it.
 | `src/dock.rs` | Finds the Dock |
 | `src/layout.rs` | Decides what fits and where the panel goes |
 | `src/board.rs` | Draws the player and handles clicks |
+| `src/backdrop.rs` | How bright the background is, to pick a readable ink |
 | `src/panel.rs` | The glass window |
 | `src/spotify.rs` | Talks to Spotify through Apple events |
 | `src/sample.rs` | Drawing sheet, debug builds only |

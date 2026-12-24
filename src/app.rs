@@ -2,7 +2,7 @@
 
 use crate::dock::{self, Dock, Edge, contains};
 use crate::lang::t;
-use crate::layout::{self, Anchor, Side};
+use crate::layout::{self, Anchor, Side, grown};
 use crate::panel::Panel;
 use crate::spotify::{self, Command, Spotify, Status, Track};
 use crate::{board, login, settings};
@@ -31,6 +31,8 @@ const WEBSITE: &str = "https://ponton.toevenstay.com";
 /// plus souvent quand il se cache et réapparaît.
 const FOLLOW: f64 = 1.0;
 const FOLLOW_HIDING: f64 = 0.2;
+/// Le pointeur qui passe du Dock au panneau traverse l'espace entre les deux.
+const REACH: f64 = 14.0;
 /// Spotify annonce presque tout ; cette relecture rattrape le reste.
 const REFRESH: Duration = Duration::from_secs(20);
 /// Après un réglage, Spotify répond encore un instant avec l'ancienne valeur.
@@ -198,7 +200,9 @@ impl Delegate {
         let before = state.dock.get();
         let dock = match (dock::read(self.mtm()), before) {
             // Le Dock se cache dès qu'on le quitte, même pour venir sur le panneau : on l'attend.
-            (None, Some(before)) if panel.frame().is_some_and(|f| contains(&f, pointer)) => Some(before),
+            (None, Some(before)) if panel.frame().is_some_and(|f| contains(&grown(&f, REACH), pointer)) => {
+                Some(before)
+            }
             // Sous le pointeur, les icônes grossissent et le Dock ondule : on ne danse pas avec lui.
             (Some(now), Some(before))
                 if now.edge == before.edge && dock::magnifies() && contains(&now.frame, pointer) =>

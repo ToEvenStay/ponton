@@ -3,7 +3,7 @@
 use crate::app;
 use crate::dock::{center, contains};
 use crate::lang::t;
-use crate::layout::{Layout, rect};
+use crate::layout::{Layout, grown, rect};
 use crate::spotify::{Command, Status, Track};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -73,6 +73,12 @@ define_class!(
         #[unsafe(method(drawRect:))]
         fn draw_rect(&self, _: CGRect) {
             self.draw();
+        }
+
+        /// Le fond a changé de luminosité : l'encre change avec lui.
+        #[unsafe(method(viewDidChangeEffectiveAppearance))]
+        fn appearance_changed(&self) {
+            self.setNeedsDisplay(true);
         }
 
         #[unsafe(method(mouseEntered:))]
@@ -232,7 +238,7 @@ impl Board {
         };
         // Pousser vers le haut augmente, quel que soit le sens de défilement choisi.
         let up = if event.isDirectionInvertedFromDevice() { -1.0 } else { 1.0 } * event.scrollingDeltaY();
-        let speed = if event.hasPreciseScrollingDeltas() { 0.35 } else { 4.0 };
+        let speed = if event.hasPreciseScrollingDeltas() { 0.35 } else { 1.7 };
         let total = model.scrolled.get() + up * speed;
         let step = total.trunc();
         model.scrolled.set(total - step);
@@ -383,10 +389,6 @@ fn words(status: &Status) -> (&str, &str) {
             t("Cliquez pour les Réglages", "Click for Settings"),
         ),
     }
-}
-
-fn grown(r: &CGRect, by: f64) -> CGRect {
-    rect(r.origin.x - by, r.origin.y - by, r.size.width + 2.0 * by, r.size.height + 2.0 * by)
 }
 
 fn rounded(r: &CGRect, radius: f64) -> Retained<NSBezierPath> {

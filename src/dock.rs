@@ -5,9 +5,10 @@
 //! l'exécution, elles peuvent disparaître sans empêcher Ponton de démarrer.
 
 use objc2::MainThreadMarker;
-use objc2_app_kit::NSScreen;
+use objc2::rc::Retained;
+use objc2_app_kit::{NSRunningApplication, NSScreen};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSUserDefaults, ns_string};
+use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSString, NSUserDefaults, ns_string};
 use std::ffi::{CStr, c_void};
 use std::sync::OnceLock;
 
@@ -36,6 +37,8 @@ struct Api {
     rect: unsafe extern "C" fn(*mut CGRect),
     orientation: unsafe extern "C" fn(*mut i32, *mut i32),
     auto_hide: unsafe extern "C" fn() -> u8,
+    /// Taille des icônes, de 0 à 1.
+    tile: unsafe extern "C" fn() -> f32,
 }
 
 fn api() -> Option<&'static Api> {
@@ -57,6 +60,9 @@ fn api() -> Option<&'static Api> {
                 ),
                 auto_hide: std::mem::transmute::<*mut c_void, unsafe extern "C" fn() -> u8>(find(
                     c"CoreDockGetAutoHideEnabled",
+                )?),
+                tile: std::mem::transmute::<*mut c_void, unsafe extern "C" fn() -> f32>(find(
+                    c"CoreDockGetTileSize",
                 )?),
             })
         }
@@ -97,6 +103,14 @@ pub fn read(mtm: MainThreadMarker) -> Option<Dock> {
         4 => Edge::Right,
         _ => Edge::Bottom,
     };
+    if rect.size.width.min(rect.size.height) < 1.0 {
+        // Un Dock qui se cache annonce une épaisseur nulle, même quand il réapparaît.
+        if !auto_hides() || !on_screen() {
+            return None;
+        }
+        // SAFETY: fonction sans argument, simple lecture.
+        rect = unfolded(rect, edge, thickness(unsafe { (api.tile)() }.into()));
+    }
     let screens = NSScreen::screens(mtm);
     let top = screens.firstObject()?.frame().size.height;
     let area = CGRect::new(CGPoint::new(rect.origin.x, top - rect.origin.y - rect.size.height), rect.size);
@@ -108,6 +122,52 @@ pub fn read(mtm: MainThreadMarker) -> Option<Dock> {
     }
     let height = free.origin.y + free.size.height - full.origin.y;
     Some(Dock { frame, edge, screen: CGRect::new(full.origin, CGSize::new(full.size.width, height)) })
+}
+
+/// Le Dock a-t-il une fenêtre à l'écran ? Il la retire quand il se cache.
+fn on_screen() -> bool {
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGWindowListCopyWindowInfo(option: u32, relative: u32) -> *mut NSArray<NSDictionary<NSString>>;
+    }
+    const ON_SCREEN_ONLY: u32 = 1;
+    /// Niveau de la fenêtre du Dock, dont le fond d'écran et Mission Control ne se servent pas.
+    const LEVEL: isize = 20;
+    let docks = NSRunningApplication::runningApplicationsWithBundleIdentifier(ns_string!("com.apple.dock"));
+    let Some(dock) = docks.firstObject() else { return false };
+    // SAFETY: la fonction donne un tableau dont l'appelant devient propriétaire, ou nul.
+    let Some(windows) = (unsafe { Retained::from_raw(CGWindowListCopyWindowInfo(ON_SCREEN_ONLY, 0)) }) else {
+        return false;
+    };
+    let number = |window: &NSDictionary<NSString>, key: &NSString| {
+        window.objectForKey(key).and_then(|v| v.downcast::<NSNumber>().ok()).map(|n| n.as_isize())
+    };
+    windows.iter().any(|w| {
+        number(&w, ns_string!("kCGWindowLayer")) == Some(LEVEL)
+            && number(&w, ns_string!("kCGWindowOwnerPID")) == Some(dock.processIdentifier() as isize)
+    })
+}
+
+/// Épaisseur du Dock, bord compris, d'après la taille de ses icônes : de 16 à 128 points.
+fn thickness(tile: f64) -> f64 {
+    // Rapport mesuré sur macOS 27 : 80 points pour des icônes de 54.
+    ((16.0 + 112.0 * tile) * 80.0 / 54.0).round()
+}
+
+/// Redonne son épaisseur à un Dock annoncé à plat contre le bord. Origine en haut à gauche.
+fn unfolded(mut rect: CGRect, edge: Edge, thickness: f64) -> CGRect {
+    match edge {
+        Edge::Bottom => {
+            rect.origin.y -= thickness - rect.size.height;
+            rect.size.height = thickness;
+        }
+        Edge::Left => rect.size.width = thickness,
+        Edge::Right => {
+            rect.origin.x -= thickness - rect.size.width;
+            rect.size.width = thickness;
+        }
+    }
+    rect
 }
 
 /// Le fond visible, sans l'espace qui le sépare du bord. `None` si le Dock est caché ou en train de glisser.
@@ -174,5 +234,22 @@ mod tests {
     #[test]
     fn un_dock_cache_n_a_pas_de_place() {
         assert_eq!(plate(rect(706.0, 0.0, 507.0, 0.0), Edge::Bottom), None);
+    }
+
+    #[test]
+    fn redonne_son_epaisseur_au_dock_qui_reapparait() {
+        // Valeurs relevées sur un vrai Dock, masqué automatiquement.
+        let thick = thickness(0.339_285_7);
+        assert_eq!(thick, 80.0);
+        let area = |x, y, w, h| CGRect::new(CGPoint::new(x, y), CGSize::new(w, h));
+        assert_eq!(
+            unfolded(area(706.0, 1080.0, 507.0, 0.0), Edge::Bottom, thick),
+            area(706.0, 1000.0, 507.0, 80.0)
+        );
+        assert_eq!(
+            unfolded(area(1920.0, 301.0, 0.0, 507.0), Edge::Right, thick),
+            area(1840.0, 301.0, 80.0, 507.0)
+        );
+        assert_eq!(unfolded(area(0.0, 301.0, 0.0, 507.0), Edge::Left, thick), area(0.0, 301.0, 80.0, 507.0));
     }
 }

@@ -213,6 +213,11 @@ fn column(room: f64, width: f64, playable: bool) -> Option<Layout> {
     })
 }
 
+/// Agrandi de `by` de chaque côté.
+pub fn grown(r: &CGRect, by: f64) -> CGRect {
+    rect(r.origin.x - by, r.origin.y - by, r.size.width + 2.0 * by, r.size.height + 2.0 * by)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

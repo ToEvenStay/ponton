@@ -1,5 +1,6 @@
 //! Panneau de verre posé à côté du Dock, qui ne prend jamais la main sur l'app active.
 
+use crate::backdrop::{self, Watcher};
 use crate::board::Board;
 use crate::layout::rect;
 use block2::RcBlock;
@@ -7,8 +8,9 @@ use objc2::rc::Retained;
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, available};
 use objc2_app_kit::{
     NSAnimatablePropertyContainer, NSAnimationContext, NSAutoresizingMaskOptions, NSBackingStoreType,
-    NSColor, NSGlassEffectView, NSPanel, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
-    NSVisualEffectState, NSVisualEffectView, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSColor, NSGlassEffectView, NSGlassEffectViewStyle, NSPanel, NSView, NSVisualEffectBlendingMode,
+    NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindowCollectionBehavior,
+    NSWindowStyleMask,
 };
 use objc2_core_foundation::CGRect;
 use std::cell::{Cell, RefCell};
@@ -35,6 +37,7 @@ pub struct Panel {
     /// Début du dernier déplacement ou fondu.
     changed: Cell<Instant>,
     visible: Rc<Cell<bool>>,
+    _watcher: Option<Retained<Watcher>>,
 }
 
 impl Panel {
@@ -66,11 +69,28 @@ impl Panel {
                 | NSWindowCollectionBehavior::FullScreenNone,
         );
         let glass = background(&board, mtm);
-        let view: &NSView = match &glass {
-            Glass::Liquid(view) => view,
-            Glass::Frosted(view) => view,
-        };
-        panel.setContentView(Some(view));
+        let mut watcher = None;
+        match &glass {
+            Glass::Liquid(glass) => {
+                // La mesure se fait sous le verre, pour ne pas dépendre de sa teinte.
+                let base = NSView::initWithFrame(NSView::alloc(mtm), rect(0.0, 0.0, 100.0, 100.0));
+                glass.setFrame(base.bounds());
+                glass.setAutoresizingMask(
+                    NSAutoresizingMaskOptions::ViewWidthSizable
+                        | NSAutoresizingMaskOptions::ViewHeightSizable,
+                );
+                base.addSubview(glass);
+                watcher = backdrop::watch(&base, mtm);
+                if watcher.is_some() {
+                    // Le verre du Dock. Trop transparent pour s'en servir sans connaître le fond.
+                    glass.setStyle(NSGlassEffectViewStyle::Clear);
+                    // Avec la mesure, l'ombre suivrait la fenêtre, carrée, et non le verre.
+                    panel.setHasShadow(false);
+                }
+                panel.setContentView(Some(&base));
+            }
+            Glass::Frosted(view) => panel.setContentView(Some(view)),
+        }
         Self {
             panel,
             glass,
@@ -78,6 +98,7 @@ impl Panel {
             target: RefCell::default(),
             changed: Cell::new(Instant::now()),
             visible: Rc::default(),
+            _watcher: watcher,
         }
     }
 
