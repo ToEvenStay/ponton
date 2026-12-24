@@ -25,6 +25,7 @@ const PLAYING: u32 = code(b"kPSP");
 const VOLUME: u32 = code(b"pVol");
 const POSITION: u32 = code(b"pPos");
 const CURRENT_TRACK: u32 = code(b"pTrk");
+const ID: u32 = code(b"ID  ");
 const NAME: u32 = code(b"pnam");
 const ARTIST: u32 = code(b"pArt");
 const DURATION: u32 = code(b"pDur");
@@ -51,6 +52,8 @@ pub enum Command {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
+    /// Identifiant chez Spotify : `spotify:track:…` pour un morceau du catalogue.
+    pub uri: String,
     /// Vide : rien n'est chargé dans Spotify.
     pub title: String,
     pub artist: String,
@@ -112,6 +115,7 @@ impl Spotify {
         let position = self.read(&property(POSITION, None)).map_or(0.0, |v| v.doubleValue());
         let read_at = Instant::now();
         Some(Status::Ready(Track {
+            uri: text(ID),
             title: text(NAME),
             artist: text(ARTIST),
             cover: text(ARTWORK),
@@ -239,6 +243,7 @@ mod tests {
 
     fn track() -> Track {
         Track {
+            uri: String::new(),
             title: "Titre".into(),
             artist: String::new(),
             cover: String::new(),

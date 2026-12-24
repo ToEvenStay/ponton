@@ -30,10 +30,13 @@ macOS may ask again: without a paid certificate, it treats each version as a new
   or the cover to open Spotify.
 - **Volume**: use the slider, click the speaker to mute, or scroll anywhere on the panel.
   It changes Spotify's volume, not your Mac's.
+- **Like and file** (optional): the + adds the track to your Liked Songs and turns into a
+  check mark when it is already there. The button next to it lists your playlists: tick
+  one or several. See [Likes and playlists](#likes-and-playlists).
 - **Place**: left or right of the Dock; next to it, in the middle of the free space or at
   the edge of the screen. The menu is in the menu bar, or a right-click on the panel.
 - **Fit**: when the Dock grows, the panel moves and drops what no longer fits: volume,
-  then title, then buttons.
+  then title, then previous and next, then the like and playlist buttons.
 
 | Dock | Ponton |
 | --- | --- |
@@ -42,8 +45,27 @@ macOS may ask again: without a paid certificate, it treats each version as a new
 | Hidden automatically | Appears and disappears with it |
 | Full-screen app | Hidden, like the Dock |
 
-No account, no analytics. Ponton talks to the Spotify app on your Mac, and only connects
-to Spotify's image servers to fetch the cover art.
+No analytics. Without likes and playlists, Ponton needs no account: it talks to the Spotify
+app on your Mac, and only connects to Spotify's image servers to fetch the cover art.
+
+## Likes and playlists
+
+The Spotify app does not share these with other apps, so Ponton asks Spotify's servers.
+Spotify limits apps like this one to a few accounts each, so you create your own ID. It
+takes two minutes and a Premium account:
+
+1. In the [Spotify dashboard](https://developer.spotify.com/dashboard), click "Create app".
+2. Under "Redirect URIs", add `http://127.0.0.1:8921/callback`. Tick "Web API" and save.
+3. In Ponton's menu, choose "Connect likes and playlists…", paste the "Client ID", then
+   accept in the browser. Ponton never needs the "Client secret".
+
+Ponton only removes what it has just added: click again to undo. It never touches a like
+or a playlist entry that was there before. It also checks the playlist first, so a track
+is not added twice.
+
+The access Spotify grants is kept in `~/Library/Application Support/Ponton/spotify.json`,
+unencrypted and readable by your Mac account only. It covers likes and playlists, and lasts
+six months. "Disconnect likes and playlists" in the menu deletes it.
 
 ## Limits
 
@@ -74,6 +96,8 @@ or Spotify. `ponton --dock` prints the Dock as Ponton sees it.
 | `src/backdrop.rs` | How bright the background is, to pick a readable ink |
 | `src/panel.rs` | The glass window |
 | `src/spotify.rs` | Talks to Spotify through Apple events |
+| `src/library.rs` | Likes and playlists, through the Spotify Web API |
+| `src/picker.rs` | The playlist list and the window that asks for the ID |
 | `src/sample.rs` | Drawing sheet, debug builds only |
 | `paquet/` | Icon and packaging |
 | `site/` | Website |

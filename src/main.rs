@@ -6,8 +6,10 @@ mod board;
 mod dock;
 mod lang;
 mod layout;
+mod library;
 mod login;
 mod panel;
+mod picker;
 #[cfg(debug_assertions)]
 mod sample;
 mod settings;

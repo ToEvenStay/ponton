@@ -1,7 +1,7 @@
 //! Réglages, conservés par macOS dans les préférences de l'app.
 
 use crate::layout::{Anchor, Side};
-use objc2_foundation::{NSString, NSUserDefaults};
+use objc2_foundation::{NSString, NSUserDefaults, ns_string};
 
 fn flag(name: &str) -> bool {
     NSUserDefaults::standardUserDefaults().boolForKey(&NSString::from_str(name))
@@ -35,6 +35,22 @@ pub fn anchor() -> Anchor {
 
 pub fn set_anchor(index: usize) {
     set_number("anchor", index);
+}
+
+/// Identifiant créé par l'utilisateur chez Spotify. Ce n'est pas un secret.
+pub fn client() -> String {
+    NSUserDefaults::standardUserDefaults()
+        .stringForKey(ns_string!("client"))
+        .map(|s| s.to_string())
+        .unwrap_or_default()
+}
+
+pub fn set_client(client: &str) {
+    // SAFETY: une chaîne est une valeur acceptée par les préférences.
+    unsafe {
+        NSUserDefaults::standardUserDefaults()
+            .setObject_forKey(Some(&NSString::from_str(client)), ns_string!("client"));
+    }
 }
 
 /// Masquer le panneau tant que Spotify est fermé.

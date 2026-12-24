@@ -1,7 +1,7 @@
 //! Planche d'aperçus pour vérifier le dessin sans Dock ni Spotify :
 //! `cargo run -- --draw planche.png pochette.jpg`
 
-use crate::board::{Board, decode};
+use crate::board::{Board, Heart, decode};
 use crate::dock::{Dock, Edge};
 use crate::layout::{Anchor, Side, moor, rect};
 use crate::spotify::{Status, Track, location};
@@ -21,6 +21,7 @@ pub fn draw(mtm: MainThreadMarker, target: &str, cover: Option<&str>) {
         location().and_then(|url| url.path()).map(|path| NSWorkspace::sharedWorkspace().iconForFile(&path));
     let track = |title: &str, artist: &str, playing| {
         Status::Ready(Track {
+            uri: String::new(),
             title: title.into(),
             artist: artist.into(),
             cover: String::new(),
@@ -47,17 +48,19 @@ pub fn draw(mtm: MainThreadMarker, target: &str, cover: Option<&str>) {
         (500.0, 74.0, Status::NotAskedYet),
         (500.0, 74.0, Status::Refused),
     ];
-    let sheet = NSView::initWithFrame(NSView::alloc(mtm), rect(0.0, 0.0, 1180.0, 1130.0));
+    let sheet = NSView::initWithFrame(NSView::alloc(mtm), rect(0.0, 0.0, 1180.0, 1300.0));
     for (column, dark) in [false, true].into_iter().enumerate() {
-        let ground = NSBox::initWithFrame(NSBox::alloc(mtm), rect(column as f64 * 590.0, 0.0, 590.0, 1130.0));
+        let ground = NSBox::initWithFrame(NSBox::alloc(mtm), rect(column as f64 * 590.0, 0.0, 590.0, 1300.0));
         ground.setBoxType(NSBoxType::Custom);
         ground.setBorderWidth(0.0);
         ground.setFillColor(&NSColor::colorWithWhite_alpha(if dark { 0.16 } else { 0.93 }, 1.0));
         sheet.addSubview(&ground);
-        let mut top = 1115.0;
+        let mut top = 1285.0;
         let mut place = |dock: Dock, status: &Status, x: f64, advance: bool| {
             let playable = matches!(status, Status::Ready(_));
-            let Some((frame, layout)) = moor(&dock, Side::Before, Anchor::Dock, playable) else { return };
+            let Some((frame, layout)) = moor(&dock, Side::Before, Anchor::Dock, playable, !dark) else {
+                return;
+            };
             let board = Board::new(mtm);
             // SAFETY: constantes exportées par AppKit.
             let look = unsafe { if dark { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } };
@@ -67,6 +70,7 @@ pub fn draw(mtm: MainThreadMarker, target: &str, cover: Option<&str>) {
             board.set_icon(icon.clone());
             board.set_cover(cover.clone().filter(|_| playable));
             board.set_layout(layout);
+            board.set_heart(if advance { Heart::Off } else { Heart::On });
             board.set_status(status.clone());
             sheet.addSubview(board.as_super());
             if advance {

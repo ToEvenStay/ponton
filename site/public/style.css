@@ -121,7 +121,7 @@ code, pre { font: 500 0.9em/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
 
 .ponton:is([data-size="medium"], [data-size="small"], [data-size="tiny"]) .sound { display: none; }
 .ponton:is([data-size="small"], [data-size="tiny"]) .track { display: none; }
-.ponton[data-size="tiny"] [data-step] { display: none; }
+.ponton[data-size="tiny"] :is([data-step], .like) { display: none; }
 .caption { padding-block: 1.1rem 1.6rem; color: var(--foam); font-size: 1rem; text-align: center; }
 
 .verbs, .more { padding-block: clamp(4rem, 8vw, 7rem); }

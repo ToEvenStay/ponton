@@ -15,7 +15,7 @@ use objc2_app_kit::{
     NSParagraphStyleAttributeName, NSStringDrawing, NSTrackingArea, NSTrackingAreaOptions, NSView,
 };
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSAttributedStringKey, NSDictionary, NSObjectProtocol, NSString};
+use objc2_foundation::{NSArray, NSAttributedStringKey, NSDictionary, NSObjectProtocol, NSString};
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
@@ -23,6 +23,22 @@ use std::time::{Duration, Instant};
 const GRIP: f64 = 9.0;
 /// Durée d'affichage du volume réglé à la molette, quand sa barre n'a pas la place.
 const FLASH: Duration = Duration::from_millis(1200);
+/// Un message se lit plus lentement qu'un nombre.
+const NOTICE: Duration = Duration::from_millis(2500);
+
+/// Le morceau en cours est-il dans les titres likés ?
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Heart {
+    /// Pas encore vérifié.
+    #[default]
+    Unknown,
+    /// Publicité, podcast ou fichier local : rien à liker.
+    Nothing,
+    Off,
+    On,
+    /// Le compte est à relier de nouveau.
+    Expired,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Target {
@@ -32,6 +48,8 @@ enum Target {
     Mute,
     Volume,
     Progress,
+    Like,
+    List,
 }
 
 #[derive(Default)]
@@ -47,6 +65,9 @@ pub struct Model {
     /// Reste d'un mouvement de molette trop petit pour changer le volume.
     scrolled: Cell<f64>,
     flash: Cell<Option<Instant>>,
+    /// Message passager, à la place de l'artiste.
+    notice: RefCell<Option<(String, Instant)>>,
+    heart: Cell<Heart>,
 }
 
 define_class!(
@@ -171,6 +192,17 @@ impl Board {
         self.setNeedsDisplay(true);
     }
 
+    pub fn set_heart(&self, heart: Heart) {
+        if self.ivars().heart.replace(heart) != heart {
+            self.setNeedsDisplay(true);
+        }
+    }
+
+    pub fn notice(&self, text: &str) {
+        self.ivars().notice.replace(Some((text.to_owned(), Instant::now())));
+        self.setNeedsDisplay(true);
+    }
+
     /// Icône de Spotify, quand il n'y a pas de pochette à montrer.
     pub fn set_icon(&self, icon: Option<Retained<NSImage>>) {
         self.ivars().icon.replace(icon);
@@ -184,6 +216,10 @@ impl Board {
             model.flash.set(None);
             self.setNeedsDisplay(true);
         }
+        if model.notice.borrow().as_ref().is_some_and(|(_, since)| since.elapsed() >= NOTICE) {
+            model.notice.replace(None);
+            self.setNeedsDisplay(true);
+        }
         let playing = matches!(&*model.status.borrow(), Some(Status::Ready(track)) if track.playing);
         if let Some(bar) = model.layout.borrow().progress.filter(|_| playing) {
             self.setNeedsDisplayInRect(grown(&bar, GRIP));
@@ -195,6 +231,13 @@ impl Board {
         match (status, target) {
             (Some(Status::Ready(_)), Some(Target::Key(command))) => app::play(command),
             (Some(Status::Ready(track)), Some(Target::Mute)) => app::mute(track.volume),
+            (Some(Status::Ready(_)), Some(Target::Like)) => app::like(),
+            (Some(Status::Ready(_)), Some(Target::List)) => {
+                let area = self.ivars().layout.borrow().list;
+                if let Some(area) = area {
+                    app::pick(self, area);
+                }
+            }
             (Some(Status::Ready(_)) | Some(Status::Closed), Some(Target::Open)) => app::open_spotify(),
             (Some(Status::NotAskedYet), _) => app::connect(),
             (Some(Status::Refused), _) => app::open_automation_settings(),
@@ -271,6 +314,11 @@ impl Board {
         if let Some((command, _)) = layout.keys.iter().find(|(_, area)| contains(area, point)) {
             return Some(Target::Key(*command));
         }
+        let on = |area: &Option<CGRect>| area.is_some_and(|a| contains(&a, point));
+        if on(&layout.like) || on(&layout.list) {
+            let usable = model.heart.get() != Heart::Nothing;
+            return usable.then_some(if on(&layout.like) { Target::Like } else { Target::List });
+        }
         if layout.speaker.is_some_and(|a| contains(&a, point)) {
             return Some(Target::Mute);
         }
@@ -311,9 +359,9 @@ impl Board {
         let (title, detail) = words(status);
         let flash = match (status, model.flash.get()) {
             (Status::Ready(track), Some(_)) => Some(format!("{} {} %", t("Volume", "Volume"), track.volume)),
-            _ => None,
+            _ => model.notice.borrow().as_ref().map(|(text, _)| text.clone()),
         };
-        // Le volume réglé à la molette remplace un instant l'artiste, ou le titre s'il est seul.
+        // Le volume réglé à la molette, ou un message, remplace un instant l'artiste, ou le titre s'il est seul.
         let (title, detail) = match &flash {
             Some(flash) if layout.detail.is_some() => (title, flash.as_str()),
             Some(flash) => (flash.as_str(), detail),
@@ -357,6 +405,24 @@ impl Board {
                 Command::Next => ("forward.fill", 13.0),
             };
             draw_symbol(name, area, size * layout.scale, &ink);
+        }
+        let heart = model.heart.get();
+        let like = match heart {
+            Heart::On => "checkmark.circle.fill",
+            Heart::Expired => "exclamationmark.circle",
+            _ => "plus.circle",
+        };
+        for (area, name, target) in
+            [(&layout.like, like, Target::Like), (&layout.list, "text.badge.plus", Target::List)]
+        {
+            let Some(area) = area else { continue };
+            let color = match heart {
+                Heart::Nothing => &NSColor::quaternaryLabelColor(),
+                _ if pointed == Some(target) => &ink,
+                Heart::On if target == Target::Like => &ink,
+                _ => &NSColor::secondaryLabelColor(),
+            };
+            draw_symbol(name, area, 15.0 * layout.scale, color);
         }
         if let Some(area) = &layout.speaker {
             let name = match track.volume {
@@ -431,10 +497,15 @@ fn draw_symbol(name: &str, area: &CGRect, size: f64, color: &NSColor) {
     else {
         return;
     };
+    let tint = if name == "checkmark.circle.fill" {
+        // Plein, avec la coche en creux : il se distingue d'un coup d'œil du « + ».
+        let colors = NSArray::from_slice(&[&*NSColor::windowBackgroundColor(), color]);
+        NSImageSymbolConfiguration::configurationWithPaletteColors(&colors)
+    } else {
+        NSImageSymbolConfiguration::configurationWithHierarchicalColor(color)
+    };
     let look = NSImageSymbolConfiguration::configurationWithPointSize_weight(size, medium())
-        .configurationByApplyingConfiguration(
-            &NSImageSymbolConfiguration::configurationWithHierarchicalColor(color),
-        );
+        .configurationByApplyingConfiguration(&tint);
     let Some(image) = image.imageWithSymbolConfiguration(&look) else { return };
     let (size, middle) = (image.size(), center(area));
     draw_image(

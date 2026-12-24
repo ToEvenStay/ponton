@@ -40,6 +40,9 @@ pub struct Layout {
     pub title: Option<CGRect>,
     pub detail: Option<CGRect>,
     pub progress: Option<CGRect>,
+    /// Liker, et ranger dans une playlist : avec un compte relié.
+    pub like: Option<CGRect>,
+    pub list: Option<CGRect>,
     pub keys: Vec<(Command, CGRect)>,
     pub speaker: Option<CGRect>,
     pub volume: Option<CGRect>,
@@ -73,13 +76,19 @@ fn free(dock: &Dock, side: Side) -> CGRect {
 
 /// Dispose le lecteur dans la place disponible, et dit où poser le panneau.
 /// `None` s'il n'y a même pas de place pour la pochette.
-pub fn moor(dock: &Dock, side: Side, anchor: Anchor, playable: bool) -> Option<(CGRect, Layout)> {
+pub fn moor(
+    dock: &Dock,
+    side: Side,
+    anchor: Anchor,
+    playable: bool,
+    linked: bool,
+) -> Option<(CGRect, Layout)> {
     let free = free(dock, side);
     let across = dock.edge == Edge::Bottom;
     let layout = if across {
-        row(free.size.width, free.size.height, playable)?
+        row(free.size.width, free.size.height, playable, linked)?
     } else {
-        column(free.size.height, free.size.width, playable)?
+        column(free.size.height, free.size.width, playable, linked)?
     };
     let spare =
         if across { free.size.width - layout.size.width } else { free.size.height - layout.size.height };
@@ -121,8 +130,13 @@ const PLAYER: [(f64, usize, bool); 8] = [
 /// Spotify fermé ou pas encore relié : un message, ou l'icône seule.
 const MESSAGE: [(f64, usize, bool); 3] = [(196.0, 0, false), (150.0, 0, false), (0.0, 0, false)];
 
-fn choices(playable: bool) -> &'static [(f64, usize, bool)] {
-    if playable { &PLAYER } else { &MESSAGE }
+/// Le like et les playlists restent le plus longtemps : seuls lecture et pochette leur survivent.
+fn choices(playable: bool, linked: bool) -> impl Iterator<Item = (f64, usize, bool, bool)> {
+    let all: &[_] = if playable { &PLAYER } else { &MESSAGE };
+    let with = all.iter().filter(move |c| playable && linked && c.1 > 0);
+    let without = all.iter().filter(move |c| !(playable && linked) || c.1 <= 1);
+    with.map(|&(text, keys, volume)| (text, keys, volume, true))
+        .chain(without.map(|&(text, keys, volume)| (text, keys, volume, false)))
 }
 
 /// Une seule commande : lecture ou pause.
@@ -134,15 +148,17 @@ fn commands(count: usize) -> &'static [Command] {
     }
 }
 
+/// Largeur des boutons de like et de playlists.
+const TOOL: f64 = 28.0;
+
 /// Dock en bas : tout tient sur une ligne, à la hauteur du Dock.
-fn row(room: f64, height: f64, playable: bool) -> Option<Layout> {
-    choices(playable)
-        .iter()
-        .map(|&(text, keys, volume)| line(height, text, keys, volume, playable))
+fn row(room: f64, height: f64, playable: bool, linked: bool) -> Option<Layout> {
+    choices(playable, linked)
+        .map(|(text, keys, volume, tools)| line(height, text, keys, volume, tools, playable))
         .find(|l| l.size.width <= room)
 }
 
-fn line(height: f64, text: f64, keys: usize, volume: bool, playable: bool) -> Layout {
+fn line(height: f64, text: f64, keys: usize, volume: bool, tools: bool, playable: bool) -> Layout {
     let s = height / REFERENCE;
     // Un texte trop étroit ne se lit plus, même à côté d'un petit Dock.
     let wide = s.clamp(0.8, 1.3);
@@ -169,8 +185,14 @@ fn line(height: f64, text: f64, keys: usize, volume: bool, playable: bool) -> La
         x += width;
     }
     let key = 34.0 * s;
+    if tools {
+        x += 6.0 * s;
+        let tool = |x| Some(rect(x, (height - key) / 2.0, TOOL * s, key));
+        (layout.like, layout.list) = (tool(x), tool(x + TOOL * s));
+        x += 2.0 * TOOL * s;
+    }
     if keys > 0 {
-        x += 8.0 * s;
+        x += if tools { 4.0 } else { 8.0 } * s;
         for &command in commands(keys) {
             layout.keys.push((command, rect(x, (height - key) / 2.0, key, key)));
             x += key;
@@ -190,11 +212,11 @@ fn line(height: f64, text: f64, keys: usize, volume: bool, playable: bool) -> La
 }
 
 /// Dock sur un côté : la pochette, et les boutons dessous.
-fn column(room: f64, width: f64, playable: bool) -> Option<Layout> {
+fn column(room: f64, width: f64, playable: bool, linked: bool) -> Option<Layout> {
     let s = width / REFERENCE;
     let pad = 9.0 * s;
     let side = width - 2.0 * pad;
-    choices(playable).iter().filter(|c| c.0 == 0.0 && !c.2).find_map(|&(_, keys, _)| {
+    choices(playable, linked).filter(|c| c.0 == 0.0 && !c.2).find_map(|(_, keys, _, tools)| {
         let mut layout = Layout { scale: s, cover: rect(pad, pad, side, side), ..Layout::default() };
         let key = 34.0 * s;
         let mut y = pad + side;
@@ -205,6 +227,11 @@ fn column(room: f64, width: f64, playable: bool) -> Option<Layout> {
                 y += key;
             }
             y += 4.0 * s;
+            if tools {
+                let tool = |x| Some(rect(x, y, TOOL * s, key));
+                (layout.like, layout.list) = (tool(width / 2.0 - TOOL * s), tool(width / 2.0));
+                y += key + 4.0 * s;
+            }
         } else {
             y += pad;
         }
@@ -254,14 +281,20 @@ mod tests {
                     let dock = dock(edge, length as f64, thickness);
                     for side in Side::ALL {
                         for anchor in Anchor::ALL {
-                            for playable in [true, false] {
-                                let Some((frame, l)) = moor(&dock, side, anchor, playable) else { continue };
+                            for (playable, linked) in [(true, true), (true, false), (false, true)] {
+                                let Some((frame, l)) = moor(&dock, side, anchor, playable, linked) else {
+                                    continue;
+                                };
+                                assert_eq!(l.like.is_some(), l.list.is_some());
+                                assert!(playable && linked || l.like.is_none());
                                 assert!(inside(&dock.screen, &frame), "{dock:?} {frame:?}");
                                 assert!(!overlap(&dock.frame, &frame), "{dock:?} {frame:?}");
                                 let whole = CGRect::new(CGPoint::ZERO, l.size);
                                 let mut parts = vec![l.cover];
                                 parts.extend(
-                                    [l.title, l.detail, l.progress, l.speaker, l.volume].iter().flatten(),
+                                    [l.title, l.detail, l.progress, l.like, l.list, l.speaker, l.volume]
+                                        .iter()
+                                        .flatten(),
                                 );
                                 parts.extend(l.keys.iter().map(|k| k.1));
                                 for (i, part) in parts.iter().enumerate() {
@@ -279,25 +312,28 @@ mod tests {
     #[test]
     fn montre_tout_quand_il_y_a_la_place() {
         let (frame, layout) =
-            moor(&dock(Edge::Bottom, 507.0, 74.0), Side::Before, Anchor::Dock, true).expect("place");
+            moor(&dock(Edge::Bottom, 507.0, 74.0), Side::Before, Anchor::Dock, true, true).expect("place");
         assert_eq!(layout.keys.len(), 3);
-        assert!(layout.volume.is_some() && layout.detail.is_some());
+        assert!(layout.like.is_some() && layout.volume.is_some() && layout.detail.is_some());
         assert_eq!(frame.origin.x + frame.size.width, 706.5 - GAP);
         assert_eq!(frame.size.height, 74.0);
     }
 
     #[test]
     fn se_simplifie_puis_s_efface_faute_de_place() {
-        let at = |length| moor(&dock(Edge::Bottom, length, 74.0), Side::After, Anchor::Dock, true);
-        assert!(at(1300.0).is_some_and(|(_, l)| l.volume.is_none() && l.title.is_some()));
-        assert!(at(1720.0).is_some_and(|(_, l)| l.keys.is_empty()));
-        assert!(at(1860.0).is_none());
+        let at =
+            |length, linked| moor(&dock(Edge::Bottom, length, 74.0), Side::After, Anchor::Dock, true, linked);
+        assert!(at(1300.0, false).is_some_and(|(_, l)| l.volume.is_none() && l.title.is_some()));
+        // Les likes et les playlists restent plus longtemps que le titre.
+        assert!(at(1300.0, true).is_some_and(|(_, l)| l.like.is_some() && l.title.is_none()));
+        assert!(at(1720.0, true).is_some_and(|(_, l)| l.keys.is_empty()));
+        assert!(at(1860.0, true).is_none());
     }
 
     #[test]
     fn se_place_au_bord_ou_contre_un_dock_vertical() {
         let dock = dock(Edge::Left, 500.0, 74.0);
-        let y = |side, anchor| moor(&dock, side, anchor, true).expect("place").0;
+        let y = |side, anchor| moor(&dock, side, anchor, true, true).expect("place").0;
         let above = y(Side::Before, Anchor::Dock);
         assert_eq!(above.origin.y, 790.0 + GAP);
         let top = y(Side::Before, Anchor::Edge);

@@ -14,6 +14,7 @@ const dock = demo.querySelector(".dock");
 const toggle = demo.querySelector(".toggle");
 const progress = demo.querySelector(".progress");
 const volume = demo.querySelector(".volume");
+const like = demo.querySelector(".like");
 let current = 0;
 let playing = false;
 
@@ -43,6 +44,8 @@ function show() {
 	ponton.querySelector("b").textContent = track.title;
 	ponton.querySelector(".track span").textContent = track.artist;
 	ponton.querySelector(".cover use").setAttribute("href", `#cover-${track.cover}`);
+	like.setAttribute("aria-pressed", Boolean(track.liked));
+	like.querySelector("use").setAttribute("href", track.liked ? "#check" : "#plus");
 	progress.max = track.length;
 	fill(progress);
 	toggle.querySelector("use").setAttribute("href", playing ? "#pause" : "#play");
@@ -64,6 +67,10 @@ for (const button of ponton.querySelectorAll("[data-step]")) {
 }
 toggle.addEventListener("click", () => {
 	playing = !playing;
+	show();
+});
+like.addEventListener("click", () => {
+	tracks[current].liked = !tracks[current].liked;
 	show();
 });
 for (const range of [progress, volume]) range.addEventListener("input", () => fill(range));

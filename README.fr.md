@@ -31,10 +31,14 @@ pour une nouvelle app.
   morceau, ou sur la pochette pour ouvrir Spotify.
 - **Volume** : avec la barre, en cliquant sur le haut-parleur pour couper le son, ou à la
   molette n'importe où sur le panneau. C'est le volume de Spotify, pas celui du Mac.
+- **Liker et ranger** (facultatif) : le + ajoute le morceau à vos titres likés, et devient
+  une coche s'il y est déjà. Le bouton d'à côté montre vos playlists : cochez-en une ou
+  plusieurs. Voir [Likes et playlists](#likes-et-playlists).
 - **Place** : à gauche ou à droite du Dock ; contre lui, au milieu de l'espace libre ou au
   bord de l'écran. Le menu est dans la barre des menus, ou au clic droit sur le panneau.
 - **S'adapter** : quand le Dock s'allonge, le panneau se décale et retire ce qui ne tient
-  plus : le volume, puis le titre, puis les boutons.
+  plus : le volume, puis le titre, puis précédent et suivant, puis
+  le like et les playlists.
 
 | Dock | Ponton |
 | --- | --- |
@@ -43,8 +47,30 @@ pour une nouvelle app.
 | Masqué automatiquement | Apparaît et disparaît avec lui |
 | App en plein écran | Caché, comme le Dock |
 
-Pas de compte, pas de statistiques. Ponton parle à l'app Spotify de votre Mac, et ne se
-connecte qu'aux serveurs d'images de Spotify, pour la pochette.
+Pas de statistiques. Sans les likes et les playlists, pas de compte non plus : Ponton parle
+à l'app Spotify de votre Mac, et ne se connecte qu'aux serveurs d'images de Spotify, pour
+la pochette.
+
+## Likes et playlists
+
+L'app Spotify n'en dit rien aux autres apps : Ponton interroge donc les serveurs de Spotify.
+Spotify limite les apps comme celle-ci à quelques comptes chacune, vous créez donc votre
+propre identifiant. Il faut deux minutes et un compte Premium :
+
+1. Dans le [tableau de bord de Spotify](https://developer.spotify.com/dashboard), cliquez
+   sur « Create app ».
+2. Dans « Redirect URIs », ajoutez `http://127.0.0.1:8921/callback`. Cochez « Web API » et
+   enregistrez.
+3. Dans le menu de Ponton, choisissez « Relier les likes et les playlists… », collez le
+   « Client ID », puis acceptez dans le navigateur. Le « Client secret » ne sert jamais.
+
+Ponton ne retire que ce qu'il vient d'ajouter : cliquez à nouveau pour annuler. Il ne touche
+jamais à un like ou à un morceau de playlist qui était là avant. Il vérifie aussi la playlist
+avant d'y ajouter un morceau, pour ne pas l'y mettre deux fois.
+
+L'accord de Spotify est gardé dans `~/Library/Application Support/Ponton/spotify.json`, non
+chiffré et lisible par votre seul compte du Mac. Il porte sur les likes et les playlists, et
+dure six mois. « Délier les likes et les playlists », dans le menu, l'efface.
 
 ## Limites
 
